@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Lounge Hub</title>
+<style>/*STYLE*/</style></head><body>
+<div id="sky">
+<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sea" x1="0%" x2="95%" y1="100%" y2="12%"><stop stop-color="var(--glow)" stop-opacity=".04"/><stop offset=".7" stop-color="var(--glow)" stop-opacity=".6"/><stop offset="1" stop-color="#bafaff" stop-opacity=".35"/></linearGradient>
+<linearGradient id="orb" x1="0%" x2="20%" y1="0%" y2="90%"><stop stop-color="#fff"/><stop offset=".45" stop-color="var(--glow)"/><stop offset="1" stop-color="var(--glow)" stop-opacity="0"/></linearGradient>
+</defs>
+<circle cx="1190" cy="407" r="217" fill="url(#orb)" opacity=".85"/>
+<path d="M0 550 Q550 76 959 340 T1700 60 V910 H0Z" fill="url(#sea)"/>
+<path d="M0 350 Q434 195 944 394 T1740 139 V950 H0Z" fill="#0e172c" opacity=".7"/>
+<path d="M0 460 Q452 393 988 381 T1740 260 V950 H0Z" fill="url(#sea)"/>
+<path d="M0 388 Q665 653 1220 389 T1660 422 V950 H0Z" fill="#0d1425" opacity=".78"/>
+<path d="M95 440 Q741 616 1160 450 T1680 359 V950 H0Z" fill="#090d18"/>
+</svg>
+</div>
+<header>
+<div id="brand"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M6 4h12v14H3L6 4ZM22 4h15l-3 14H22ZM3 22h15v14H0ZM22 22h12l-3 14H22Z"/></svg>Lounge <span>Hub</span></div>
+<nav><button data-tab="all">All apps</button><button data-tab="favorites">Favorites</button><button data-tab="recent">Recent</button></nav>
+<div id="tools"><button id="refresh" title="Rescan apps" aria-label="Rescan apps"></button><button id="options" title="Settings" aria-label="Settings"></button><time id="clock"></time></div>
+</header>
+<main>
+<section id="hero">
+<div id="info">
+<p id="status"></p><h1 id="title"></h1>
+<div class="actions"><button id="open"></button><button id="favorite"></button></div>
+</div>
+</section>
+<div id="tiles"></div>
+</main>
+<footer><span id="total"></span><div id="hint"></div></footer>
+<dialog id="sheet"><h2></h2><p></p><div id="choices"></div></dialog>
+<div role="status" id="message" hidden></div>
+<script>const config=/*CONFIG*/;</script><script>/*SCRIPT*/</script>
+</body></html>

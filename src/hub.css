@@ -1,0 +1,69 @@
+*{box-sizing:border-box}
+:root{font:500 clamp(13px,min(1.33vw,2.47vh),36px)/1.25 "Segoe UI",sans-serif;background:#090d18;color:#f7faff;--glow:#999cff;--pad:5.3vw}
+body{margin:0;overflow:hidden;user-select:none}
+#sky{position:fixed;z-index:-1;inset:0;background:radial-gradient(ellipse at 76% 37%,color-mix(in srgb,var(--glow) 65%,transparent),transparent 50%),#090d18}
+#sky:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#080c17ef,transparent 70%),linear-gradient(#080c1790,transparent 25%,#090d18 73%)}
+#sky svg{width:100%;height:100%;animation:drift 22s ease-in-out infinite alternate}
+@property --glow{syntax:"<color>";inherits:true;initial-value:#899cff}
+:root{transition:--glow .58s}
+@keyframes drift{to{transform:translateX(-1.7%) scale(1.06)}}
+header,footer,nav,#brand,#tools,.actions,#hint,#hint span,button{display:flex;align-items:center}
+header,footer{justify-content:space-between;padding:0 var(--pad)}
+header{height:13vh}
+#brand{font-size:1.32em;letter-spacing:-.045em;font-weight:700}
+#brand span{font-weight:350;margin-left:.26em}
+#brand svg{width:1.12em;margin-right:.44em;color:#d4dcff}
+button{justify-content:center;gap:.48em;cursor:pointer;border:0;font:inherit;outline:0;border-radius:5em;color:inherit;background:transparent;padding:.62em 1.12em;transition:transform .18s,background .17s,color .17s}
+button svg{width:1.24em;height:1.24em;flex:none}
+nav{position:absolute;left:50%;transform:translateX(-50%);background:#07091677;border-radius:6em;white-space:nowrap;padding:.21em}
+nav button{font-weight:600;font-size:.95em;color:#d3d6e5}
+nav button[aria-current=true]{background:#ffffff21;color:white}
+button:focus,nav button:focus{box-shadow:0 0 0 .17em #090c1a,0 0 0 .31em #fff;z-index:2}
+button:hover:not(.tile){background-color:#ffffff29}
+button:active{transform:scale(.95)}
+#tools{gap:.6em}
+#tools button,#favorite{background-color:#090b1e55;border-radius:100%;padding:.64em}
+#clock{font-variant-numeric:tabular-nums;font-weight:600;margin-left:.52em}
+main{padding:0 var(--pad)}
+#hero{height:34vh;display:flex;align-items:center;padding-bottom:1vh}
+#status{font-size:.91em;font-weight:600;color:#d8e0f6;margin:0;display:flex;gap:.55em;align-items:center}
+#status:before{content:"";width:.51em;height:.51em;border-radius:1em;background:#bac5de}
+#status.ready:before{background:#7bf1b2;box-shadow:0 0 .85em #43e98c99}
+h1{font-size:clamp(36px,6.7vmin,120px);font-weight:700;letter-spacing:-.048em;line-height:1.15;margin:.07em 0 .43em}
+.actions{gap:1em}
+#open,#choices button:focus{background:#f6f8ff;color:#10131c;font-weight:650}
+#open:hover{background:#d5dfff}
+#favorite{background-color:#ffffff1f}
+#favorite[aria-pressed=true]{color:#ffe47d}
+#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:2.25vh 1.2vw;height:41vh;grid-template-rows:repeat(2,1fr)}
+.tile{position:relative;box-shadow:0 .25em .6em #0003,inset 0 0 0 1px #ffffff13;background:var(--bg);padding:0;border-radius:.68em;isolation:isolate;min-width:0}
+.tile:focus{transform:scale(1.055);box-shadow:0 0 0 .15em #0a0d18,0 0 0 .31em white,0 .5em 1.7em #0008}
+.tile .logo{position:absolute;inset:0;margin:auto;display:block;width:69%;height:56%;object-fit:contain;pointer-events:none}
+.logo.youtube,.logo.spotify{width:74%}
+.logo.disney-plus{width:65%;margin-bottom:auto;transform:translateY(-5%)}
+.logo.crunchyroll{width:81%}
+.logo.twitch{width:61%}
+.logo.hbo-max{width:47%}
+.logo.hulu,.logo.kick{width:52%}
+.logo.apple-tv{width:44%}
+.logo.disney-plus,.logo.crunchyroll,.logo.prime-video,.logo.hbo-max,.logo.apple-tv{filter:brightness(0) invert(1)}
+.tile .mark{position:absolute;top:.6em;left:.64em;width:1.05em;height:1.05em;color:#ffe47d}
+.tile .missing{position:absolute;bottom:.52em;right:.6em;width:1em;height:1em;opacity:.75}
+footer{height:12vh;color:#c1c8db;font-size:.87em}
+#hint{gap:1.65em}
+#hint span{gap:.45em}
+kbd{font:700 .95em "Segoe UI";background:#edf0fc;color:#111422;border-radius:1em;min-width:1.6em;height:1.6em;padding:0 .35em;display:grid;place-items:center}
+#message,dialog{border:1px solid #ffffff26;background:#171e30;color:white;border-radius:1.2em;box-shadow:0 1em 4em #0008}
+#message{position:fixed;right:var(--pad);bottom:10vh;padding:1em 1.5em;z-index:6;max-width:52vw}
+dialog{width:min(31em,86vw);padding:1.8em}
+dialog::backdrop{background:#030511aa;backdrop-filter:blur(.5em)}
+h2{margin:0 0 .36em;font-weight:650;letter-spacing:-.03em}
+dialog p{margin:0 0 1.5em;color:#c5cbe0;line-height:1.5;overflow-wrap:anywhere}
+#choices{display:grid;gap:.58em}
+#choices button{justify-content:flex-start;background:#ffffff0a;border-radius:.65em;padding:.84em 1em}
+.empty{grid-column:1/-1;grid-row:1/-1;border-radius:.8em;display:grid;place-content:center;background:#ffffff09;text-align:center}
+.empty p{margin:.25em 0 1.6em;color:#bcc7da}
+.empty button{background:#ffffff1e;justify-self:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-aspect-ratio:3/2){#tiles{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);height:48vh}#hero{height:27vh}#brand span,#clock{display:none}h1{font-size:5.9vmin}}
+@media(min-aspect-ratio:22/10){:root{--pad:11vw}}

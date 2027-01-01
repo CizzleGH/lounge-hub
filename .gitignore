@@ -1,0 +1,8 @@
+/target/
+/dist/
+*.pdb
+*.backup
+.vs/
+.idea/
+Thumbs.db
+Desktop.ini
