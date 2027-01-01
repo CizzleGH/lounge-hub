@@ -86,6 +86,14 @@ dialog p{margin:0 0 1.5em;color:#c5cbe0;line-height:1.5;overflow-wrap:anywhere}
 #packages{display:grid;gap:.48em;max-height:53vh;overflow:auto;padding:.45em;scrollbar-width:thin;scrollbar-color:#69728a transparent}
 #packages button{position:relative;text-align:left;border-radius:.68em;padding:.57em .9em .57em .6em;background:#ffffff0b;scroll-margin:.5em}
 #packages button:after{content:'';position:absolute;left:0;bottom:0;height:4px;background:#3ac58c;border-radius:1em;width:var(--progress,0);transition:width .18s}
+#packages .packageRow{display:flex;gap:.55em}
+#packages .packageRow>button:first-child{flex:1;min-width:0}
+#packages .local{justify-content:center;gap:.5em;padding:.55em;min-width:8.2em;color:#ffc6c9;background:#ff889014;font-size:.86em;font-weight:600}
+#packages .local[hidden]{display:none}
+#packages .local svg{width:1.15em;height:1.15em}
+#packages .local:focus{background:#ffe4e6;color:#711626}
+#packages .local[data-action=restore]:not(:focus){color:#93f6cc;background:#42ffab14}
+#packages .local[data-action=restore]:focus{color:#073c27;background:#d0ffeb}
 #packages .badge{flex:none;width:4.8em;height:2.85em;border-radius:.38em;position:relative}
 #packages .logo{position:absolute;inset:0;margin:auto;width:78%;height:62%;object-fit:contain}
 #packages .details{flex:1;min-width:0;display:grid;gap:.11em}

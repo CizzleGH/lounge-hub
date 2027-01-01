@@ -198,6 +198,7 @@ fn apply(
     let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| DISK)?;
     verify(input, &mut tmp, &plan.releases[0], progress)?;
     tmp.as_file().sync_all().map_err(|_| DISK)?;
+    let _guard = crate::library::lock(dir)?;
     let dest = dir.join(app.files[0]);
     if crate::find(base, dir, app).as_ref() != plan.previous.as_ref().map(|p| &p.0) {
         return Err(CHANGED);
@@ -347,6 +348,11 @@ pub fn start(
                     let id = app.id;
                     if auto && crate::find(&base, &dir, app).is_none() {
                         continue;
+                    }
+                    if deferred.get(id).is_some_and(|plan| {
+                        plan.previous.as_ref().map(|(p, _)| p) != crate::find(&base, &dir, app).as_ref()
+                    }) {
+                        deferred.remove(id);
                     }
                     if let Some(plan) = deferred.get(id) {
                         let mut status = plan.status(app);

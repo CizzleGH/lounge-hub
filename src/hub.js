@@ -25,7 +25,12 @@ function transferEvent(event) {
   if(result) return {id:result.id, complete:result.action==='current'};
 }
 
-function start({ apps, installed, prefs, version, autoCheck }) {
+function localAction(id, installed, library) {
+  if (installed.includes(id)) return library.managed.includes(id) ? 'uninstall' : 'hide';
+  return library.hidden.includes(id) ? 'restore' : null;
+}
+
+function start({ apps, installed, prefs, version, autoCheck, library }) {
   const $ = id => document.getElementById(id);
   const ids = apps.map(a => a.id);
   const send = message => window.ipc?.postMessage(message);
@@ -41,6 +46,9 @@ function start({ apps, installed, prefs, version, autoCheck }) {
   const tabs = [...document.querySelectorAll('nav button')];
   const sheet = $('sheet');
   const paths = {
+    uninstall:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+    hide:'M5 12h14',
+    restore:'M3 4v6h6M3 10a9 9 0 1 1 2 8',
     refresh:'M20 5v6h-6M20 11a8 8 0 1 0-2 6',
     options:'M3 7h4m4 0h10M3 17h10m4 0h4M7 4v6h4V4ZM13 14v6h4v-6Z',
     open:'M6 4v16l14-8Z',
@@ -173,6 +181,40 @@ function start({ apps, installed, prefs, version, autoCheck }) {
   let job, summary = '', promptId;
   const manager = $('manager');
   const packageButtons = new Map();
+  const localButtons = new Map();
+  const changedApps = new Set();
+  const labels = {uninstall:'Uninstall', hide:'Remove', restore:'Restore'};
+  let feedback = '';
+  function confirmLocal(id) {
+    const verb=localAction(id,installed,library);
+    if(!verb)return;
+    const name=byId(id).name;
+    if(transfers.has(id)||(['copy','install','update'].includes(job?.op)&&job.pending.has(id))){
+      feedback='Wait for the '+name+' download to finish and try again.';
+      return refreshPanel();
+    }
+    const [title,description]={
+      uninstall:['Uninstall Lounge for '+name+'?',
+        'This deletes '+byId(id).file+' from the Hub’s Apps folder. Your sign-in, settings and any portable copies stay on this PC. You can reinstall from the tile.'],
+      hide:['Remove '+name+' from the Hub?',
+        'This keeps your portable app on disk and stops the Hub from launching or updating it. Choose Restore in Manage apps to use it again.'],
+      restore:['Restore '+name+'?',
+        'The Hub will use your existing portable app again. No download is needed.']
+    }[verb];
+    promptId=null;
+    modal(title,description,[['Cancel'],[labels[verb],()=>send('local:'+verb+':'+id)]]);
+  }
+  function receiveLocal({id,verb,error}) {
+    if(error){feedback=error;return;}
+    feedback=byId(id).name+{uninstall:' uninstalled.',hide:' removed from the Hub. Your portable file is still on disk.',restore:' restored.'}[verb];
+    if(verb!=='restore'){
+      state.recent=state.recent.filter(key=>key!==id);
+      save();
+    }
+    packages.delete(id);
+    changedApps.add(id);
+    if(manager.open&&!sheet.open)packageButtons.get(id).focus();
+  }
   const byId = id => apps.find(a => a.id === id);
   const versionLabel = p => p?.version ? (p.beta ? 'Beta  ·  ' : '') + 'v' + p.version : '';
   const mb = bytes => (bytes / 1048576).toFixed(1) + ' MB';
@@ -198,7 +240,19 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     const headline=waiting?'Waiting for open apps to close.':summary;
     $('report').textContent=job ? (job.checking?'Checking':'Downloading')+'  ·  '+(activeName||'Preparing')+'  ·  '+(job.count-job.pending.size)+' of '+job.count+(!job.checking?'  ·  '+job.percent+'%':'') :
       headline || (updates.length ? updates.length===1?'1 update available':updates.length+' updates available' : 'Choose an app to install, update or open.');
+    if(feedback)$('report').textContent=feedback;
     for(const [id,b] of packageButtons){
+      const local=localButtons.get(id);
+      const action=localAction(id,installed,library);
+      if(local.dataset.action!==(action||'')){
+        if(!action&&document.activeElement===local)b.focus();
+        local.hidden=!action;
+        local.dataset.action=action||'';
+        if(action){
+          local.innerHTML=icon(action)+labels[action];
+          local.setAttribute('aria-label',labels[action]+' '+byId(id).name+(action==='hide'?' from Hub':''));
+        }
+      }
       const p=packages.get(id);
       const detail=p?.error || (p?.action==='unknown'?'Unrecognized file. Move it out of the Apps folder to reinstall.':
         p?.action==='current'?'v'+p.local:
@@ -214,6 +268,8 @@ function start({ apps, installed, prefs, version, autoCheck }) {
   function run(op,ids) {
     if(job||!ids.length)return;
     if(manager.querySelector('.bar').contains(document.activeElement))packageButtons.get(ids[0]).focus();
+    if(!changedApps.size)feedback='';
+    for(const id of ids)changedApps.delete(id);
     job={op,checking:op==='check'||op==='auto',count:ids.length,pending:new Set(ids),percent:0,failed:0,saved:0};
     summary='';
     refreshPanel();
@@ -253,9 +309,17 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     b.querySelector('b').textContent=name;
     b.onclick=()=>selectPackage(id);
     packageButtons.set(id,b);
-    $('packages').append(b);
+    const row=document.createElement('div');
+    row.className='packageRow';
+    const local=document.createElement('button');
+    local.className='local';
+    local.onclick=()=>confirmLocal(id);
+    localButtons.set(id,local);
+    row.append(b,local);
+    $('packages').append(row);
   }
   function manage(id) {
+    feedback='';
     refreshPanel();
     manager.showModal();
     const b=packageButtons.get(id||active);
@@ -285,9 +349,13 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     if(action==='accept')return el.click();
     const items=[...packageButtons.values()];
     const controls=[...manager.querySelectorAll('.bar button:not(:disabled)')];
-    if(items.includes(el)){
-      if(action==='up'&&el===items[0]||action==='right')controls[0].focus();
-      else if(action==='up'||action==='down')focusNext(items,el,action==='up'?-1:1);
+    const row=el.closest('.packageRow');
+    if(row){
+      const [primary,local]=row.children;
+      if(action==='right') (el===primary&&!local.hidden?local:controls[0]).focus();
+      else if(action==='left')primary.focus();
+      else if(action==='up'&&primary===items[0])controls[0].focus();
+      else if(action==='up'||action==='down')focusNext(items,primary,action==='up'?-1:1);
     }else if(action==='down'||action==='up')items[action==='down'?0:items.length-1].focus();
     else if(action==='left'||action==='right')focusNext(controls,el,action==='left'?-1:1);
   }
@@ -300,7 +368,7 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     }
     if(e.package) {
       const p=e.package;
-      packages.set(p.id,p);
+      if(!changedApps.has(p.id))packages.set(p.id,p);
       job.pending.delete(p.id);
       job.current=null;
       if(p.error)job.failed++;
@@ -351,6 +419,8 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     ]);
   }
   window.receive=event=>{
+    if(event.library)library=event.library;
+    if(event.local)receiveLocal(event.local);
     const change=transferEvent(event);
     if(change)showTransfer(change);
     // Deferred downloads run between manager jobs, even with the panel closed.
@@ -374,6 +444,12 @@ function start({ apps, installed, prefs, version, autoCheck }) {
         refreshPanel();
       }
       if(!$('message').hidden&&$('message').textContent.startsWith('Checking'))notice(installed.length+' apps found');
+    }
+    // An in-flight catalog check may have read the old file. Recheck only
+    // affected apps when the worker is free before offering another install.
+    if(event.local||event.library){
+      if(manager.open)refreshPanel();
+      if(manager.open&&!job&&changedApps.size)run('check',[...changedApps]);
     }
     if(ids.includes(event.launched)){
       state.recent=[event.launched,...state.recent.filter(id=>id!==event.launched)];
@@ -470,4 +546,4 @@ function start({ apps, installed, prefs, version, autoCheck }) {
   run('auto',startupApps(ids,installed,autoCheck,state));
 }
 if(typeof document!=='undefined')start(config);
-else module.exports={neighbors,sanitize,startupApps,transferEvent};
+else module.exports={neighbors,sanitize,startupApps,transferEvent,localAction};

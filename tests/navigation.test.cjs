@@ -35,3 +35,14 @@ test('tiles reflect only real transfers including resumed updates', () => {
   }
   assert.deepEqual(transferEvent({deferred:{id:'twitch',action:'current'}}),{id:'twitch',complete:true});
 });
+
+test('only managed apps offer uninstall and hidden portable copies can be restored', () => {
+  const {localAction,startupApps}=require('../src/hub.js');
+  const library={managed:['youtube'],hidden:['twitch']};
+  const installed=['youtube','netflix'];
+  assert.equal(localAction('youtube',installed,library),'uninstall');
+  assert.equal(localAction('netflix',installed,library),'hide');
+  assert.equal(localAction('twitch',installed,library),'restore');
+  assert.equal(localAction('hulu',installed,library),null);
+  assert.deepEqual(startupApps([...installed,'twitch'],installed,true,{}),installed);
+});

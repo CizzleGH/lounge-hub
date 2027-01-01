@@ -1,6 +1,6 @@
 # Lounge Hub
 
-A fullscreen dashboard for Windows that installs, updates and launches all eleven Lounge apps with a controller. Pin favorites, browse recent launches and let the background follow the selected service.
+A fullscreen dashboard for Windows that installs, updates, launches and uninstalls all eleven Lounge apps with a controller. Pin favorites, browse recent launches and let the background follow the selected service.
 
 **[Download Lounge Hub for Windows x64](https://github.com/CizzleGH/lounge-hub/releases/latest/download/Lounge-Hub-Windows-x64.exe)** · [Release notes](https://github.com/CizzleGH/lounge-hub/releases/latest)
 
@@ -23,7 +23,7 @@ When you open the Hub, it checks GitHub for your installed apps and updates reco
 
 ## Manage apps
 
-![Manage apps with Twitch ready to update and other services available to install](docs/manage.jpg)
+![Manage apps showing Uninstall for Crunchyroll and Remove for portable copies of Disney Plus and Twitch](docs/manage.jpg)
 
 - **Install all** downloads missing services after you confirm. **Update all** upgrades recognized older releases. Select an individual row to install or update just that service.
 - The Hub prefers stable releases and identifies beta-only services before installation. The confirmation lists any betas in a batch.
@@ -34,6 +34,13 @@ When you open the Hub, it checks GitHub for your installed apps and updates reco
 Managed EXEs are stored in `%LOCALAPPDATA%\LoungeHub\Apps` and take priority over portable copies. Existing trusted EXEs alongside the Hub still work. To update a portable copy, the Hub installs a separate managed version and keeps the original file. Source builds also recognize the usual sibling project folders. Only keep trusted files in these locations.
 
 If the manager cannot match an existing portable build to a recent release, choose **Install Hub copy** to install the published version separately. An unrecognized file inside the managed folder must be moved aside manually before reinstalling. Favorites and recent launches stay in your local Hub profile.
+
+## Uninstall an app
+
+Open **Manage apps** with **Y** or **R**. Highlight an installed app, move right to **Uninstall**, then confirm the app name and file. **Cancel** is selected first. If Windows is using the file, close the app and try again.
+
+- Uninstall deletes just the selected EXE in the Hub’s Apps folder. Sign-ins, settings and favorites stay on this PC. The tile stays available to reinstall. Automatic updates skip removed apps.
+- Portable copies have **Remove** and **Restore** controls. Remove stops the Hub from using the copy and leaves the file on disk. If a portable copy also exists when you uninstall a managed app, choose **Restore** to use that copy again.
 
 ## Controls
 

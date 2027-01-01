@@ -14,6 +14,7 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindow
 #[cfg(feature="github-updates")]
 mod updates;
 mod manager;
+mod library;
 
 struct App {
     id: &'static str,
@@ -69,9 +70,7 @@ fn locate(base:&Path, app:&App)->Option<PathBuf>{
 }
 
 fn find(base:&Path,dir:&Path,app:&App)->Option<PathBuf>{
-    let path=dir.join(app.files[0]);
-    if path.is_file() && path.canonicalize().ok().as_ref()==Some(&path) {Some(path)}
-    else {locate(base,app)}
+    library::lookup(base,dir,app)
 }
 
 fn installed(base:&Path,dir:&Path)->Vec<&'static str>{
@@ -101,6 +100,7 @@ fn main()->wry::Result<()>{
     let dir=data.join("Apps");
     fs::create_dir_all(&dir).expect("Create the Hub apps directory");
     let dir=dir.canonicalize().expect("Resolve Hub apps directory");
+    let local_dir=data.canonicalize().ok().map(|p|p.join("Apps"));
     let worker_proxy=events.create_proxy();
     let worker=manager::start(base.clone(),dir.clone(),move|msg|{
         let _=worker_proxy.send_event(format!("@{msg}"));
@@ -127,6 +127,7 @@ fn main()->wry::Result<()>{
         _ => unreachable!("Unknown app"),
     };
     let config=json!({"apps":APPS.iter().map(|a|json!({"id":a.id,"name":a.name,"file":a.files[0],"artwork":artwork(a.id)})).collect::<Vec<_>>(),
+        "library":library::snapshot(&base,&dir),
         "autoCheck":env::var_os("LOUNGE_DISABLE_UPDATES").is_none(),
         "installed":installed(&base,&dir),"prefs":prefs,"version":env!("CARGO_PKG_VERSION")});
     let html=include_str!("hub.html")
@@ -153,7 +154,13 @@ fn main()->wry::Result<()>{
     let mut last_launch=None::<Instant>;
     events.run(move|event,_,flow|{
         *flow=ControlFlow::Wait;
-        let send=|event:Value| {let _=web.evaluate_script(&format!("window.receive({event})"));};
+        let send=|mut event:Value| {
+            if event.get("installed").is_some(){
+                event["installed"]=json!(installed(&base,&dir));
+                event["library"]=library::snapshot(&base,&dir);
+            }
+            let _=web.evaluate_script(&format!("window.receive({event})"));
+        };
         let rescan=||send(json!({"installed":installed(&base,&dir)}));
         match event {
             Event::WindowEvent{event:WindowEvent::CloseRequested,..}=> *flow=ControlFlow::Exit,
@@ -169,6 +176,11 @@ fn main()->wry::Result<()>{
                 "refresh"=>rescan(),
                 text if text.starts_with('@')=>{
                     if let Ok(data)=serde_json::from_str::<Value>(&text[1..]){send(data)}
+                }
+                text if text.starts_with("local:")=>{
+                    if local_dir.as_ref()!=Some(&dir) || dir.canonicalize().ok().as_ref()!=Some(&dir) {
+                        send(json!({"local":{"error":"The Apps folder has moved or is linked. Check the folder and reopen the Hub."}}));
+                    } else if let Some(event)=library::handle(&base,&dir,&text[6..]){send(event);}
                 }
                 text if text.starts_with("manage:")=>{
                     if worker.try_send(text[7..].to_owned()).is_err(){
