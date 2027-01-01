@@ -18,7 +18,7 @@ When you open the Hub, it checks GitHub for your installed apps and updates reco
 
 - Stable apps stay on stable releases. Beta-only apps can receive newer betas and move to a newer stable release when available.
 - If Windows locks an app, close that app and leave the Hub open. It will retry automatically. If you exit the Hub, it checks again at the next launch.
-- Press **Y** or **R** to see progress or retry a failed download. An offline or failed check leaves your existing app in place.
+- A slim green bar under each downloading app shows its progress across All apps, Favorites and Recent. Press **Y** or **R** to see details or retry a failed download. An offline or failed check leaves your existing app in place.
 - To disable automatic app updates, choose **Settings → Turn off app updates at launch**. This takes effect on subsequent launches. The Hub's own updater and each service's separate startup check are independent.
 
 ## Manage apps

@@ -17,6 +17,14 @@ function startupApps(ids, installed, enabled, prefs) {
   return enabled && prefs?.autoUpdates !== false ? sanitize(installed, ids) : [];
 }
 
+// Track actual transfers separately from checks and queued apps. The grid
+// can be rebuilt mid-download when the user changes tabs or favorites.
+function transferEvent(event) {
+  if(event.progress) return {id:event.progress, percent:Math.max(0,Math.min(100,event.percent))};
+  const result=event.package||event.deferred;
+  if(result) return {id:result.id, complete:result.action==='current'};
+}
+
 function start({ apps, installed, prefs, version, autoCheck }) {
   const $ = id => document.getElementById(id);
   const ids = apps.map(a => a.id);
@@ -76,6 +84,36 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     $('favorite').title=pinned?'Remove from favorites':'Add to favorites';
     $('favorite').setAttribute('aria-label',$('favorite').title);
   }
+  const transfers=new Map();
+  function paintTransfer(tile,id){
+    const percent=transfers.get(id);
+    let bar=tile.querySelector('.transfer');
+    if(!bar){
+      bar=document.createElement('span');
+      bar.className='transfer';
+      bar.setAttribute('aria-hidden','true');
+      tile.append(bar);
+    }
+    bar.style.setProperty('--fraction',percent/100);
+    tile.setAttribute('aria-description',(installed.includes(id)?'Updating':'Installing')+' '+percent+'%');
+  }
+  function showTransfer({id,percent,complete}){
+    if(!ids.includes(id))return;
+    const tile=$('tiles').querySelector('[data-id="'+id+'"]');
+    if(percent!==undefined){
+      transfers.set(id,percent);
+      if(tile)paintTransfer(tile,id);
+      return;
+    }
+    if(!transfers.delete(id)||!tile)return;
+    const bar=tile.querySelector('.transfer');
+    tile.removeAttribute('aria-description');
+    if(!bar)return;
+    if(!complete){bar.remove();return}
+    bar.style.setProperty('--fraction',1);
+    bar.classList.replace('transfer','finished');
+    setTimeout(()=>bar.remove(),500);
+  }
   function render(focus=true,index=0) {
     const group=tab==='all'?ids:state[tab];
     list=group.map(id=>apps.find(a=>a.id===id));
@@ -92,6 +130,7 @@ function start({ apps, installed, prefs, version, autoCheck }) {
       b.innerHTML='<img class="logo '+id+'" alt="" src="'+logos.get(id)+'">'+
         (state.favorites.includes(id)?icon('star',true,'mark'):'')+
         (installed.includes(id)?'':icon('download',false,'missing'));
+      if(transfers.has(id))paintTransfer(b,id);
       b.onfocus=()=>hero(id);
       b.onclick=()=>{hero(id);openApp();};
       grid.append(b);
@@ -312,6 +351,10 @@ function start({ apps, installed, prefs, version, autoCheck }) {
     ]);
   }
   window.receive=event=>{
+    const change=transferEvent(event);
+    if(change)showTransfer(change);
+    // Deferred downloads run between manager jobs, even with the panel closed.
+    if(event.resumed)return;
     if(event.deferred){
       packages.set(event.deferred.id,event.deferred);
       summary=event.deferred.error||'';
@@ -427,4 +470,4 @@ function start({ apps, installed, prefs, version, autoCheck }) {
   run('auto',startupApps(ids,installed,autoCheck,state));
 }
 if(typeof document!=='undefined')start(config);
-else module.exports={neighbors,sanitize,startupApps};
+else module.exports={neighbors,sanitize,startupApps,transferEvent};

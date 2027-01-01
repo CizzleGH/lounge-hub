@@ -247,8 +247,9 @@ fn transfer(
     dir: &Path,
     app: &App,
     plan: &Plan,
-    progress: impl FnMut(u64),
+    mut progress: impl FnMut(u64),
 ) -> Result<()> {
+    progress(0);
     let response = get(agent, &plan.releases[0].url, 180)?;
     apply(base, dir, app, plan, response.into_reader(), progress)
 }
@@ -311,7 +312,9 @@ pub fn start(
                                 if !automatic(&current) {
                                     return Ok(current);
                                 }
-                                transfer(&agent, &base, &dir, app, &current, |_| {})?;
+                                transfer(&agent, &base, &dir, app, &current, |p| {
+                                    notify(json!({"progress":id,"percent":p,"resumed":true}))
+                                })?;
                                 Plan::check(&base, &dir, app, current.releases)
                             })();
                             let status = match result {
@@ -371,7 +374,6 @@ pub fn start(
                         if auto && in_use(&dir, &plan) {
                             return Ok(plan);
                         }
-                        notify(json!({"progress":id,"percent":0}));
                         let result = transfer(&agent, &base, &dir, app, &plan, |p| {
                             notify(json!({"progress":id,"percent":p}))
                         });

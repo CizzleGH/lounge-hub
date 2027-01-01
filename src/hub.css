@@ -35,9 +35,14 @@ h1{font-size:clamp(36px,6.7vmin,120px);font-weight:700;letter-spacing:-.048em;li
 #open:hover{background:#d5dfff}
 #favorite{background-color:#ffffff1f}
 #favorite[aria-pressed=true]{color:#ffe47d}
-#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:2.25vh 1.2vw;height:41vh;grid-template-rows:repeat(2,1fr)}
+#tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:max(2.48vh,14px) 1.2vw;height:41vh;grid-template-rows:repeat(2,1fr)}
 .tile{position:relative;box-shadow:0 .25em .6em #0003,inset 0 0 0 1px #ffffff13;background:var(--bg);padding:0;border-radius:.68em;isolation:isolate;min-width:0}
 .tile:focus{transform:scale(1.055);box-shadow:0 0 0 .15em #0a0d18,0 0 0 .31em white,0 .5em 1.7em #0008}
+/* The track sits in the row gap and clears the controller focus ring. */
+.tile :is(.transfer,.finished){position:absolute;top:calc(100% + .35vh);left:5%;width:90%;height:clamp(3px,.45vh,8px);border-radius:1em;background:#ffffff40;overflow:hidden;pointer-events:none}
+.tile:focus :is(.transfer,.finished){margin-top:calc(.31em - .1vh)}
+.tile :is(.transfer,.finished)::before{content:"";display:block;height:100%;border-radius:inherit;background:#70efb6;transform-origin:left;transform:scaleX(var(--fraction));transition:transform .14s linear}
+.tile .finished{opacity:0;transition:opacity .18s .28s}
 .tile .logo{position:absolute;inset:0;margin:auto;display:block;width:69%;height:56%;object-fit:contain;pointer-events:none}
 .logo.youtube,.logo.spotify{width:74%}
 .logo.disney-plus{width:65%;margin-bottom:auto;transform:translateY(-5%)}

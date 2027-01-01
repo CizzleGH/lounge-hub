@@ -23,3 +23,15 @@ test('startup only targets installed services and honors both opt-outs', () => {
   assert.deepEqual(startupApps(ids,ids,false,{autoUpdates:true}),[]);
   assert.deepEqual(startupApps(ids,ids,true,{autoUpdates:false}),[]);
 });
+
+test('tiles reflect only real transfers including resumed updates', () => {
+  const { transferEvent } = require('../src/hub.js');
+  assert.equal(transferEvent({checking:'twitch'}),undefined);
+  assert.equal(transferEvent({done:true}),undefined);
+  assert.deepEqual(transferEvent({progress:'twitch',percent:0}),{id:'twitch',percent:0});
+  assert.deepEqual(transferEvent({progress:'twitch',percent:64,resumed:true}),{id:'twitch',percent:64});
+  for(const action of ['waiting','retry','unknown','update']){
+    assert.deepEqual(transferEvent({package:{id:'twitch',action}}),{id:'twitch',complete:false});
+  }
+  assert.deepEqual(transferEvent({deferred:{id:'twitch',action:'current'}}),{id:'twitch',complete:true});
+});
