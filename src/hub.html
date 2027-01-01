@@ -21,7 +21,7 @@
 <header>
 <div id="brand"><svg viewBox="0 0 40 40" fill="currentColor"><path d="M6 4h12v14H3L6 4ZM22 4h15l-3 14H22ZM3 22h15v14H0ZM22 22h12l-3 14H22Z"/></svg>Lounge <span>Hub</span></div>
 <nav><button data-tab="all">All apps</button><button data-tab="favorites">Favorites</button><button data-tab="recent">Recent</button></nav>
-<div id="tools"><button id="refresh" title="Rescan apps" aria-label="Rescan apps"></button><button id="options" title="Settings" aria-label="Settings"></button><time id="clock"></time></div>
+<div id="tools"><button id="refresh" title="Manage apps" aria-label="Manage apps"></button><button id="options" title="Settings" aria-label="Settings"></button><time id="clock"></time></div>
 </header>
 <main>
 <section id="hero">
@@ -33,6 +33,12 @@
 <div id="tiles"></div>
 </main>
 <footer><span id="total"></span><div id="hint"></div></footer>
+<dialog id="manager" aria-labelledby="manageTitle">
+<h2 id="manageTitle">Manage apps</h2>
+<p id="report" role="status"></p>
+<div class="bar"><button id="checkAll">Check for updates</button><button id="updateAll">Update all</button><button id="installAll">Install all</button><button id="dismiss">Back</button></div>
+<div id="packages"></div>
+</dialog>
 <dialog id="sheet"><h2></h2><p></p><div id="choices"></div></dialog>
 <div role="status" id="message" hidden></div>
 <script>const config=/*CONFIG*/;</script><script>/*SCRIPT*/</script>

@@ -64,8 +64,8 @@ function start({ apps, installed, prefs, version }) {
     document.documentElement.style.setProperty('--glow',state.adaptive?brands[id][1]:'#91a2ff');
     $('title').textContent=selected().name;
     $('status').classList.toggle('ready', ready);
-    $('status').textContent=ready?'Ready to launch':'Available on GitHub';
-    $('open').innerHTML=ready?icon('open',true)+'Open app':icon('download')+'Get app';
+    $('status').textContent=ready?'Ready to launch':(packages.get(id)?.beta?'Beta available':'Available to install');
+    $('open').innerHTML=ready?icon('open',true)+'Open app':icon('download')+'Install app';
     $('favorite').innerHTML=icon('star',pinned);
     $('favorite').setAttribute('aria-pressed',String(pinned));
     $('favorite').title=pinned?'Remove from favorites':'Add to favorites';
@@ -125,30 +125,181 @@ function start({ apps, installed, prefs, version }) {
     sheet.showModal();
     choices.firstChild.focus();
   }
-  function openApp(){
-    const {id,name,file}=selected();
-    if(installed.includes(id))return send('launch:'+id);
-    modal('Get Lounge for '+name,'Save '+file+' next to the Hub EXE, then choose Rescan apps.',[
-      ['View releases on GitHub',()=>send('releases:'+id)],['Rescan apps',scan],['Cancel']
-    ]);
+  const packages = new Map();
+  let job, summary = '', promptId;
+  const manager = $('manager');
+  const packageButtons = new Map();
+  const byId = id => apps.find(a => a.id === id);
+  const versionLabel = p => p?.version ? (p.beta ? 'Beta  ·  ' : '') + 'v' + p.version : '';
+  const mb = bytes => (bytes / 1048576).toFixed(1) + ' MB';
+  const statusFor = id => {
+    const p = packages.get(id);
+    if (job?.current === id) return job.op === 'check' ? 'Checking…' : 'Downloading  ' + job.percent + '%';
+    if (job?.pending.has(id)) return 'Waiting…';
+    if (!p) return installed.includes(id) ? 'Installed' : 'Available';
+    return {install:'Install',update:'Update',copy:'Install Hub copy',current:'Up to date',unknown:'Local build',retry:'Retry'}[p.action];
+  };
+  function refreshPanel() {
+    const updates = eligible('update'), missing = eligible('install');
+    $('updateAll').textContent='Update all' + (updates.length ? ' ('+updates.length+')' : '');
+    $('installAll').textContent='Install all' + (missing.length ? ' ('+missing.length+')' : '');
+    const partial=packages.size!==apps.length;
+    $('updateAll').disabled=!!job || partial || !updates.length;
+    $('installAll').disabled=!!job || partial || !missing.length;
+    $('checkAll').disabled=!!job;
+    $('refresh').ariaLabel='Manage apps'+(updates.length?', '+updates.length+' updates':'');
+    $('refresh').classList.toggle('available',updates.length>0);
+    const activeName=byId(job?.current)?.name;
+    $('report').textContent=job ? (job.op==='check'?'Checking':'Downloading')+'  ·  '+(activeName||'Preparing')+'  ·  '+(job.count-job.pending.size)+' of '+job.count+(job.op!=='check'?'  ·  '+job.percent+'%':'') :
+      summary || (updates.length ? updates.length===1?'1 update available':updates.length+' updates available' : 'Choose an app to install, update or open.');
+    for(const [id,b] of packageButtons){
+      const p=packages.get(id);
+      const detail=p?.error || (p?.action==='unknown'?'Unrecognized file. Move it out of the Apps folder to reinstall.':
+        p?.action==='current'?'v'+p.local:
+        p?.version? (p.local?'v'+p.local+'  →  ':'')+versionLabel(p)+'  ·  '+mb(p.bytes):
+        (installed.includes(id)?'On this PC':'Windows x64'));
+      b.querySelector('small').textContent=detail;
+      b.querySelector('strong').textContent=statusFor(id);
+      b.classList.toggle('attention',['update','install','retry'].includes(p?.action)&&!job);
+      b.style.setProperty('--progress',job?.current===id?job.percent+'%':'0%');
+    }
   }
-  function scan(){send('refresh');notice('Checking for Lounge apps…')}
+  function eligible(op) {return apps.filter(a=>packages.get(a.id)?.action===op).map(a=>a.id)}
+  function run(op,ids) {
+    if(job||!ids.length)return;
+    if(manager.querySelector('.bar').contains(document.activeElement))packageButtons.get(ids[0]).focus();
+    job={op,count:ids.length,pending:new Set(ids),percent:0,failed:0,saved:0};
+    summary='';
+    refreshPanel();
+    send('manage:'+op+':'+ids.join(','));
+  }
+  function confirmPackages(op,ids) {
+    if(job||!ids.length)return;
+    const list=ids.map(id=>packages.get(id));
+    const beta=ids.filter(id=>packages.get(id)?.beta).map(id=>byId(id).name);
+    const verb=op==='update'?'Update':'Install';
+    const label=ids.length===1?byId(ids[0]).name:ids.length+' apps';
+    const target=ids.length===1?' '+versionLabel(list[0]):'';
+    const detail=mb(list.reduce((total,p)=>total+p.bytes,0))+' from GitHub. '+
+      (beta.length&&ids.length>1?'Includes beta builds of '+beta.join(', ')+'. ':'')+
+      'The Hub verifies each download and saves it in your local Apps folder. Portable copies stay untouched.';
+    modal(verb+' '+label+target+'?',detail,[[verb,()=>run(op,ids)],['Cancel']]);
+  }
+  function selectPackage(id) {
+    if(job)return;
+    const p=packages.get(id);
+    if(!p||p.action==='retry'){promptId=id;return run('check',[id])}
+    if(p.action==='current'||p.action==='unknown'){
+      manager.close();send('launch:'+id);return;
+    }
+    confirmPackages(p.action,[id]);
+  }
+  for(const {name,id} of apps){
+    const b=document.createElement('button');
+    b.innerHTML='<span class="badge"><img alt=""></span><span class="details"><b></b><small></small></span><strong></strong>';
+    b.querySelector('img').src=logos.get(id);
+    b.querySelector('img').className='logo '+id;
+    b.querySelector('.badge').style.background=brands[id][0];
+    b.querySelector('b').textContent=name;
+    b.onclick=()=>selectPackage(id);
+    packageButtons.set(id,b);
+    $('packages').append(b);
+  }
+  function manage(id) {
+    refreshPanel();
+    manager.showModal();
+    const b=packageButtons.get(id||active);
+    b.focus();
+    b.scrollIntoView({block:'nearest'});
+    if(!job) {
+      const missing=(id?[id]:ids).filter(key=>!packages.has(key)||packages.get(key)?.action==='retry');
+      if(id) {
+        if(!missing.length)return selectPackage(id);
+        promptId=id;
+      }
+      if(missing.length)run('check',missing);
+    }
+  }
+  manager.addEventListener('close',()=>{
+    promptId=null;
+    if(document.activeElement===document.body)
+      ($('tiles').querySelector('[data-id="'+active+'"]')||$('open')).focus();
+  });
+  $('checkAll').onclick=()=>{packageButtons.get(active).focus();run('check',ids)};
+  $('installAll').onclick=()=>confirmPackages('install',eligible('install'));
+  $('updateAll').onclick=()=>confirmPackages('update',eligible('update'));
+  $('dismiss').onclick=()=>manager.close();
+  function managerInput(action,el) {
+    if(action==='menu'||action==='back')return manager.close();
+    if(action==='accept')return el.click();
+    const items=[...packageButtons.values()];
+    const controls=[...manager.querySelectorAll('.bar button:not(:disabled)')];
+    if(items.includes(el)){
+      if(action==='up'&&el===items[0]||action==='right')controls[0].focus();
+      else if(action==='up'||action==='down')focusNext(items,el,action==='up'?-1:1);
+    }else if(action==='down'||action==='up')items[action==='down'?0:items.length-1].focus();
+    else if(action==='left'||action==='right')focusNext(controls,el,action==='left'?-1:1);
+  }
+  function receivePackage(e){
+    if(!job)return;
+    if(e.checking||e.progress){
+      job.current=e.checking||e.progress;
+      job.percent=e.percent||0;
+    }
+    if(e.package) {
+      const p=e.package;
+      packages.set(p.id,p);
+      job.pending.delete(p.id);
+      job.current=null;
+      if(p.error)job.failed++;
+      if(e.saved)job.saved++;
+      hero(active);
+    }
+    if(e.done) {
+      summary=e.error||(job.op==='check'?'':job.saved+' of '+job.count+' completed.')+
+        (job.failed?' '+job.failed+' failed. Select Retry to check again.':'');
+      if(!manager.open)notice(summary||'Check complete');
+      job=null;
+      if(promptId){
+        const id=promptId;
+        promptId=null;
+        const op=packages.get(id)?.action;
+        if(!e.error&&manager.open&&['install','update','copy'].includes(op))confirmPackages(op,[id]);
+      }
+      if(!sheet.open&&manager.open&&!manager.contains(document.activeElement))packageButtons.get(active).focus();
+    }
+    refreshPanel();
+  }
+  function openApp(){
+    if(job?.op==='update'&&job.pending.has(active))return notice('Update in progress. Please wait.');
+    if(installed.includes(active))return send('launch:'+active);
+    manage(active);
+  }
+  function scan(){send('refresh');manage()}
+
   function settings(){
     modal('Lounge Hub','Version '+version+'  ·  Apps open in their own windows.',[
       [state.fullscreen?'Switch to windowed mode':'Enter fullscreen',()=>send('fullscreen')],
       [state.adaptive?'Use a fixed background':'Match background to each app',()=>{state.adaptive=!state.adaptive;save();hero(active)}],
-      ['Rescan apps',scan],
+      ['Manage apps',scan],
       ['Clear recent apps',()=>{state.recent=[];save();render()}],
       ['Exit Hub',()=>send('close')],['Back']
     ]);
   }
   window.receive=event=>{
-    if(event.error)return notice(event.error);
+    if(event.package||event.progress||event.checking||event.done)receivePackage(event);
+    if(event.error&&!event.done)return notice(event.error);
     if('fullscreen' in event){state.fullscreen=event.fullscreen;save()}
     if(event.installed){
       const changed=installed.join()!==event.installed.join();
       installed=event.installed;
-      if(changed)render(!sheet.open);
+      if(changed){
+        for (const [id,p] of packages) {
+          if ((p.action==='install' && installed.includes(id)) || (p.local && !installed.includes(id))) packages.delete(id);
+        }
+        render(!manager.open&&!sheet.open);
+        refreshPanel();
+      }
       if(!$('message').hidden&&$('message').textContent.startsWith('Checking'))notice(installed.length+' apps found');
     }
     if(ids.includes(event.launched)){
@@ -170,6 +321,7 @@ function start({ apps, installed, prefs, version }) {
       else if(up||down)focusNext([...$('choices').children],el,up?-1:1);
       return;
     }
+    if(manager.open)return managerInput(action,el);
     const grid=$('tiles');
     const row=[...tabs,$('refresh'),$('options')];
     const tile=()=>grid.querySelector('[data-id="'+active+'"]')||grid.querySelector('button');
@@ -201,7 +353,7 @@ function start({ apps, installed, prefs, version }) {
   }
   function hints(gamepad){
     const labels=gamepad?['A','X','Y','B']:['Enter','F','R','Esc'];
-    $('hint').innerHTML=['Select','Favorite','Rescan','Back'].map((name,i)=>'<span><kbd>'+labels[i]+'</kbd>'+name+'</span>').join('');
+    $('hint').innerHTML=['Select','Favorite','Manage','Back'].map((name,i)=>'<span><kbd>'+labels[i]+'</kbd>'+name+'</span>').join('');
   }
   let padMode=false;
   window.addEventListener('keydown',e=>{
@@ -231,7 +383,7 @@ function start({ apps, installed, prefs, version }) {
   }
   $('open').onclick=openApp;
   $('favorite').onclick=pin;
-  $('refresh').innerHTML=icon('refresh');
+  $('refresh').innerHTML=icon('download')+'Manage apps';
   $('refresh').onclick=scan;
   $('options').innerHTML=icon('options');
   $('options').onclick=settings;

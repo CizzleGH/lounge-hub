@@ -1,39 +1,47 @@
 # Lounge Hub
 
-A fullscreen Windows dashboard for launching Lounge apps with a controller. The top bar switches between All apps, Favorites and Recent. Select a tile to open the app, or use the star to pin it. The backdrop follows the selected service, with a fixed color available in Settings.
+A fullscreen dashboard for Windows that installs, updates and launches all eleven Lounge apps with a controller. Pin favorites, browse recent launches and let the background follow the selected service.
 
-[Download Lounge Hub for Windows x64](https://github.com/CizzleGH/lounge-hub/releases/tag/v0.1.0-beta.1)
+**[Download Lounge Hub for Windows x64](https://github.com/CizzleGH/lounge-hub/releases/latest/download/Lounge-Hub-Windows-x64.exe)** · [Release notes](https://github.com/CizzleGH/lounge-hub/releases/latest)
 
-![Lounge Hub with all eleven app tiles](docs/dashboard.jpg)
+![Lounge Hub dashboard](docs/dashboard.jpg)
 
-The service logos are embedded in the EXE and work offline. See [artwork sources](BRANDS.md) for details.
+## Get started
 
-## Setup
+1. Save the single EXE in a dedicated folder you control. You need Windows 10 or 11 x64 and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. Choose a service tile, review its version and download size, then select **Install**. For multiple apps, select **Manage apps** at the top or press **Y**.
+3. Select an installed tile to launch it. Close that app to return to the Hub. Each service handles its own sign-in. Accounts, subscriptions and regional restrictions still apply.
 
-1. Save Lounge-Hub-Windows-x64.exe in a dedicated folder you control.
-2. Place your trusted Lounge release EXEs beside it, retaining their original filenames. Open an uninstalled tile and choose **View releases on GitHub** to find the app's release page. Confirm the source before downloading.
-3. Press **Y** or **R** to rescan. The Hub also checks for apps when its window regains focus.
+## Manage apps
 
-Windows 10 or 11 x64 and [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) are required. A source checkout also detects the standard sibling project folders with their dist directories. App discovery is based on filenames, so keep the Hub in a private folder and only place trusted programs there. No games, subscriptions or media are included.
+![Manage apps with Twitch ready to update and other services available to install](docs/manage.jpg)
+
+- **Install all** downloads missing services after you confirm. **Update all** upgrades recognized older releases. Select an individual row to install or update just that service.
+- The Hub prefers stable releases and identifies beta-only services before installation. The confirmation lists any betas in a batch.
+- The manager checks GitHub when you first open it. Choose **Check for updates** to refresh versions. Downloads continue if you return to the dashboard. Keep the Hub running until they finish.
+- Close running apps before updating. If a transfer fails, select **Retry** to check that app again. A temporary GitHub request limit may require waiting before the next check.
+- The Hub checks each file's size and SHA-256 against its GitHub release before installation. Downloads are restricted to the corresponding CizzleGH Lounge project and expected Windows filename. Builds are unsigned.
+
+Managed EXEs are stored in `%LOCALAPPDATA%\LoungeHub\Apps` and take priority over portable copies. Existing trusted EXEs alongside the Hub still work. To update a portable copy, the Hub installs a separate managed version and keeps the original file. Source builds also recognize the usual sibling project folders. Only keep trusted files in these locations.
+
+If the manager cannot match an existing portable build to a recent release, choose **Install Hub copy** to install the published version separately. An unrecognized file inside the managed folder must be moved aside manually before reinstalling. Favorites and recent launches stay in your local Hub profile.
 
 ## Controls
 
 | Action | Controller | Keyboard |
 | --- | --- | --- |
 | Move and select | D-pad or left stick, A | Arrows, Enter |
-| Back | B | Escape |
+| Back or cancel a prompt | B | Escape |
 | Favorite | X | F |
-| Rescan | Y | R |
+| Manage apps | Y | R |
 | Switch tabs | LB and RB | Page Up and Page Down |
 | Settings | Menu | F10 |
 | Fullscreen | Settings | F11 |
 
-The Hub launches each app as its own process. Close the app to return to the Hub. It keeps recent launches, favorites and appearance preferences locally under %LOCALAPPDATA%\LoungeHub. It never needs a streaming account. Each service handles its own login and updates.
-
 ## Build
 
-Use stable Rust for Windows MSVC with the Visual Studio C++ build tools and Windows SDK. Run .\Build.ps1 from PowerShell. The output is dist\Lounge-Hub-Windows-x64.exe. The optional -GitHubUpdates switch enables stable release checks at startup. Set LOUNGE_DISABLE_UPDATES=1 to disable checks. The updater verifies the EXE size and SHA-256 from GitHub before installation on the next restart.
+Use stable Rust for Windows MSVC with the Visual Studio C++ build tools and Windows SDK. Run `.\Build.ps1` from PowerShell. The output is `dist\Lounge-Hub-Windows-x64.exe`. The optional `-GitHubUpdates` switch enables the Hub's own stable update checks at startup. Set `LOUNGE_DISABLE_UPDATES=1` to disable automatic startup checks. Manual app management remains available. Restart the Hub to use a new Hub version.
 
-Run cargo test --locked --features github-updates for the launcher and updater checks, and node --test tests/navigation.test.cjs for the navigation tests.
+Run `cargo test --locked --features github-updates` and `node --test tests/navigation.test.cjs` for the automated checks.
 
-This independent launcher is unaffiliated with the featured services. Their names and trademarks belong to their respective owners.
+The [service logos](BRANDS.md) are embedded and work offline. This independent launcher is unaffiliated with the featured services. Their names and trademarks belong to their respective owners.

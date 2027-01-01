@@ -67,3 +67,25 @@ dialog p{margin:0 0 1.5em;color:#c5cbe0;line-height:1.5;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-aspect-ratio:3/2){#tiles{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);height:48vh}#hero{height:27vh}#brand span,#clock{display:none}h1{font-size:5.9vmin}}
 @media(min-aspect-ratio:22/10){:root{--pad:11vw}}
+
+#tools #refresh{border-radius:3em;font-size:.89em;padding:.75em 1.1em;white-space:nowrap;background:#ffffff18}
+#refresh.available:after{content:"";width:.55em;height:.55em;border-radius:50%;background:#77fac1}
+#manager{width:min(46em,90vw);padding:1.55em;max-height:92vh;background:linear-gradient(140deg,#202b42,#101522 78%)}
+#manager .bar,#packages button{display:flex;align-items:center;gap:.75em}
+#manager .bar{padding:.45em 0 1em;gap:.5em}
+#manager .bar button{font-size:.9em;font-weight:600;background:#ffffff14;padding:.7em 1em;white-space:nowrap}
+#manager #dismiss{margin-left:auto}
+#manager .bar button:disabled{opacity:.42;cursor:default}
+#manager .bar button:focus,#packages button:focus{color:#071121;background-color:#f7faff}
+#manager #report{min-height:1.4em;margin:0 0 .4em;font-size:.88em;color:#c6d6f6}
+#packages{display:grid;gap:.48em;max-height:53vh;overflow:auto;padding:.45em;scrollbar-width:thin;scrollbar-color:#69728a transparent}
+#packages button{position:relative;text-align:left;border-radius:.68em;padding:.57em .9em .57em .6em;background:#ffffff0b;scroll-margin:.5em}
+#packages button:after{content:'';position:absolute;left:0;bottom:0;height:4px;background:#3ac58c;border-radius:1em;width:var(--progress,0);transition:width .18s}
+#packages .badge{flex:none;width:4.8em;height:2.85em;border-radius:.38em;position:relative}
+#packages .logo{position:absolute;inset:0;margin:auto;width:78%;height:62%;object-fit:contain}
+#packages .details{flex:1;min-width:0;display:grid;gap:.11em}
+#packages b{font-weight:650}
+#packages small{font-size:.77em;opacity:.76}
+#packages strong{font-size:.84em;font-weight:650}
+#packages .attention:not(:focus) strong{color:#88f2c7}
+@media(max-width:940px){#clock{display:none}#manager{font-size:13px}}

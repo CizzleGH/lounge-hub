@@ -13,6 +13,7 @@ use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindow
 
 #[cfg(feature="github-updates")]
 mod updates;
+mod manager;
 
 struct App {
     id: &'static str,
@@ -67,8 +68,14 @@ fn locate(base:&Path, app:&App)->Option<PathBuf>{
     None
 }
 
-fn installed(base:&Path)->Vec<&'static str>{
-    APPS.iter().filter(|a|locate(base,a).is_some()).map(|a|a.id).collect()
+fn find(base:&Path,dir:&Path,app:&App)->Option<PathBuf>{
+    let path=dir.join(app.files[0]);
+    if path.is_file() && path.canonicalize().ok().as_ref()==Some(&path) {Some(path)}
+    else {locate(base,app)}
+}
+
+fn installed(base:&Path,dir:&Path)->Vec<&'static str>{
+    APPS.iter().filter(|a|find(base,dir,a).is_some()).map(|a|a.id).collect()
 }
 
 fn save(path:&Path, state:&Value)->std::io::Result<()> {
@@ -80,7 +87,7 @@ fn save(path:&Path, state:&Value)->std::io::Result<()> {
 
 fn parse_action(message:&str)->Option<(&str,&'static App)>{
     let (verb,id)=message.split_once(':')?;
-    if !matches!(verb,"launch"|"releases"){return None}
+    if verb!="launch"{return None}
     Some((verb,app(id)?))
 }
 
@@ -91,6 +98,13 @@ fn main()->wry::Result<()>{
     let state=data.join("preferences.json");
     let prefs=fs::read(&state).ok().and_then(|bytes|serde_json::from_slice::<Value>(&bytes).ok()).unwrap_or(json!({}));
     let base=env::current_exe().unwrap().canonicalize().unwrap().parent().unwrap().to_owned();
+    let dir=data.join("Apps");
+    fs::create_dir_all(&dir).expect("Create the Hub apps directory");
+    let dir=dir.canonicalize().expect("Resolve Hub apps directory");
+    let worker_proxy=events.create_proxy();
+    let worker=manager::start(base.clone(),dir.clone(),move|msg|{
+        let _=worker_proxy.send_event(format!("@{msg}"));
+    });
     let window=WindowBuilder::new().with_title("Lounge Hub")
         .with_window_icon(Icon::from_resource(101,Some((32,32).into())).ok())
         .with_taskbar_icon(Icon::from_resource(101,Some((64,64).into())).ok())
@@ -113,7 +127,7 @@ fn main()->wry::Result<()>{
         _ => unreachable!("Unknown app"),
     };
     let config=json!({"apps":APPS.iter().map(|a|json!({"id":a.id,"name":a.name,"file":a.files[0],"artwork":artwork(a.id)})).collect::<Vec<_>>(),
-        "installed":installed(&base),"prefs":prefs,"version":env!("CARGO_PKG_VERSION")});
+        "installed":installed(&base,&dir),"prefs":prefs,"version":env!("CARGO_PKG_VERSION")});
     let html=include_str!("hub.html")
         .replace("/*STYLE*/",include_str!("hub.css"))
         .replace("/*SCRIPT*/",include_str!("hub.js"))
@@ -131,7 +145,7 @@ fn main()->wry::Result<()>{
         })
         .with_new_window_req_handler(|_,_|NewWindowResponse::Deny)
         .with_ipc_handler(move|req|{
-            if req.body().len()<2048{let _=proxy.send_event(req.body().clone());}
+            if !req.body().starts_with('@') && req.body().len()<2048{let _=proxy.send_event(req.body().clone());}
         }).with_html(html).build(&window)?;
     #[cfg(feature="github-updates")]
     updates::start(data.clone());
@@ -139,7 +153,7 @@ fn main()->wry::Result<()>{
     events.run(move|event,_,flow|{
         *flow=ControlFlow::Wait;
         let send=|event:Value| {let _=web.evaluate_script(&format!("window.receive({event})"));};
-        let rescan=||send(json!({"installed":installed(&base)}));
+        let rescan=||send(json!({"installed":installed(&base,&dir)}));
         match event {
             Event::WindowEvent{event:WindowEvent::CloseRequested,..}=> *flow=ControlFlow::Exit,
             Event::WindowEvent{event:WindowEvent::Resized(size),..} if size.width>0 && size.height>0=>{
@@ -152,6 +166,14 @@ fn main()->wry::Result<()>{
             Event::UserEvent(msg)=>match msg.as_str(){
                 "close"=>*flow=ControlFlow::Exit,
                 "refresh"=>rescan(),
+                text if text.starts_with('@')=>{
+                    if let Ok(data)=serde_json::from_str::<Value>(&text[1..]){send(data)}
+                }
+                text if text.starts_with("manage:")=>{
+                    if worker.try_send(text[7..].to_owned()).is_err(){
+                        send(json!({"done":true,"error":"App manager is busy. Try again shortly."}));
+                    }
+                }
                 "fullscreen"=>{
                     let on=window.fullscreen().is_none();
                     window.set_fullscreen(on.then(||Fullscreen::Borderless(window.current_monitor())));
@@ -163,13 +185,10 @@ fn main()->wry::Result<()>{
                     }
                 }
                 text=>{
-                    let Some((verb,service))=parse_action(text) else{return};
+                    let Some((_,service))=parse_action(text) else{return};
                     if last_launch.is_some_and(|t|t.elapsed()<Duration::from_millis(800)){return}
                     last_launch=Some(Instant::now());
-                    if verb=="releases"{
-                        let url=format!("https://github.com/CizzleGH/lounge-for-{}/releases",service.id);
-                        if open::that_detached(url).is_err(){send(json!({"error":"Could not open your browser."}));}
-                    }else if let Some(path)=locate(&base,service){
+                    if let Some(path)=find(&base,&dir,service){
                         match Command::new(&path).current_dir(path.parent().unwrap()).spawn(){
                             Ok(mut child)=>{
                                 std::thread::spawn(move||{let _=child.wait();});
@@ -179,7 +198,7 @@ fn main()->wry::Result<()>{
                         }
                     }else{
                         rescan();
-                        send(json!({"error":"App not found. Select it again to view installation instructions."}));
+                        send(json!({"error":"App not found. Select it again to install it."}));
                     }
                 }
             },
@@ -214,7 +233,7 @@ mod tests{
             fs::write(&bundled,[]).unwrap();
             assert_eq!(locate(&hub,service),Some(bundled));
         }
-        assert_eq!(installed(&hub).len(),11);
-        assert!(installed(&base.join("Unrelated")).is_empty());
+        assert_eq!(installed(&hub,&base.join("managed")).len(),11);
+        assert!(installed(&base.join("Unrelated"),&base.join("managed")).is_empty());
     }
 }
