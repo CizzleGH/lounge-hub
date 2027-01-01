@@ -127,6 +127,7 @@ fn main()->wry::Result<()>{
         _ => unreachable!("Unknown app"),
     };
     let config=json!({"apps":APPS.iter().map(|a|json!({"id":a.id,"name":a.name,"file":a.files[0],"artwork":artwork(a.id)})).collect::<Vec<_>>(),
+        "autoCheck":env::var_os("LOUNGE_DISABLE_UPDATES").is_none(),
         "installed":installed(&base,&dir),"prefs":prefs,"version":env!("CARGO_PKG_VERSION")});
     let html=include_str!("hub.html")
         .replace("/*STYLE*/",include_str!("hub.css"))

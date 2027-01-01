@@ -14,3 +14,12 @@ test('preferences can only refer to unique known apps', () => {
   assert.deepEqual(sanitize(['a','a','b','../cmd'],['a','b']),['a','b']);
   assert.deepEqual(sanitize(null,['a']),[]);
 });
+
+test('startup only targets installed services and honors both opt-outs', () => {
+  const {startupApps} = require('../src/hub.js');
+  const ids = ['youtube','netflix','twitch'];
+  assert.deepEqual(startupApps(ids,['youtube','youtube','unexpected','twitch'],true),['youtube','twitch']);
+  assert.deepEqual(startupApps(ids,[],true),[]);
+  assert.deepEqual(startupApps(ids,ids,false,{autoUpdates:true}),[]);
+  assert.deepEqual(startupApps(ids,ids,true,{autoUpdates:false}),[]);
+});

@@ -12,14 +12,23 @@ A fullscreen dashboard for Windows that installs, updates and launches all eleve
 2. Choose a service tile, review its version and download size, then select **Install**. For multiple apps, select **Manage apps** at the top or press **Y**.
 3. Select an installed tile to launch it. Close that app to return to the Hub. Each service handles its own sign-in. Accounts, subscriptions and regional restrictions still apply.
 
+## Automatic app updates
+
+When you open the Hub, it checks GitHub for your installed apps and updates recognized older releases in the background. You can use the dashboard immediately. The Hub only installs missing apps when you ask it to.
+
+- Stable apps stay on stable releases. Beta-only apps can receive newer betas and move to a newer stable release when available.
+- If Windows locks an app, close that app and leave the Hub open. It will retry automatically. If you exit the Hub, it checks again at the next launch.
+- Press **Y** or **R** to see progress or retry a failed download. An offline or failed check leaves your existing app in place.
+- To disable automatic app updates, choose **Settings → Turn off app updates at launch**. This takes effect on subsequent launches. The Hub's own updater and each service's separate startup check are independent.
+
 ## Manage apps
 
 ![Manage apps with Twitch ready to update and other services available to install](docs/manage.jpg)
 
 - **Install all** downloads missing services after you confirm. **Update all** upgrades recognized older releases. Select an individual row to install or update just that service.
 - The Hub prefers stable releases and identifies beta-only services before installation. The confirmation lists any betas in a batch.
-- The manager checks GitHub when you first open it. Choose **Check for updates** to refresh versions. Downloads continue if you return to the dashboard. Keep the Hub running until they finish.
-- Close running apps before updating. If a transfer fails, select **Retry** to check that app again. A temporary GitHub request limit may require waiting before the next check.
+- Opening the manager also checks available downloads for apps you have yet to install. Choose **Check for updates** to refresh versions. Downloads continue if you return to the dashboard. Keep the Hub running until they finish.
+- Close running apps before starting manual updates. If a transfer fails, select **Retry** to check that app again. A temporary GitHub request limit may require waiting before the next check.
 - The Hub checks each file's size and SHA-256 against its GitHub release before installation. Downloads are restricted to the corresponding CizzleGH Lounge project and expected Windows filename. Builds are unsigned.
 
 Managed EXEs are stored in `%LOCALAPPDATA%\LoungeHub\Apps` and take priority over portable copies. Existing trusted EXEs alongside the Hub still work. To update a portable copy, the Hub installs a separate managed version and keeps the original file. Source builds also recognize the usual sibling project folders. Only keep trusted files in these locations.

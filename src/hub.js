@@ -13,7 +13,11 @@ function sanitize(list, ids) {
   return Array.isArray(list) ? [...new Set(list)].filter(id => ids.includes(id)) : [];
 }
 
-function start({ apps, installed, prefs, version }) {
+function startupApps(ids, installed, enabled, prefs) {
+  return enabled && prefs?.autoUpdates !== false ? sanitize(installed, ids) : [];
+}
+
+function start({ apps, installed, prefs, version, autoCheck }) {
   const $ = id => document.getElementById(id);
   const ids = apps.map(a => a.id);
   const send = message => window.ipc?.postMessage(message);
@@ -22,6 +26,7 @@ function start({ apps, installed, prefs, version }) {
     recent: sanitize(prefs?.recent, ids),
     fullscreen: prefs?.fullscreen !== false,
     adaptive: prefs?.adaptive !== false,
+    autoUpdates: prefs?.autoUpdates !== false,
   };
   const save = () => send('save:' + JSON.stringify(state));
   let tab = 'all', list = [], active = state.recent[0] || installed[0] || ids[0], timer;
@@ -134,10 +139,10 @@ function start({ apps, installed, prefs, version }) {
   const mb = bytes => (bytes / 1048576).toFixed(1) + ' MB';
   const statusFor = id => {
     const p = packages.get(id);
-    if (job?.current === id) return job.op === 'check' ? 'Checking…' : 'Downloading  ' + job.percent + '%';
+    if (job?.current === id) return job.checking ? 'Checking…' : 'Downloading  ' + job.percent + '%';
     if (job?.pending.has(id)) return 'Waiting…';
     if (!p) return installed.includes(id) ? 'Installed' : 'Available';
-    return {install:'Install',update:'Update',copy:'Install Hub copy',current:'Up to date',unknown:'Local build',retry:'Retry'}[p.action];
+    return {waiting:'Close app to update',install:'Install',update:'Update',copy:'Install Hub copy',current:'Up to date',unknown:'Local build',retry:'Retry'}[p.action];
   };
   function refreshPanel() {
     const updates = eligible('update'), missing = eligible('install');
@@ -150,8 +155,10 @@ function start({ apps, installed, prefs, version }) {
     $('refresh').ariaLabel='Manage apps'+(updates.length?', '+updates.length+' updates':'');
     $('refresh').classList.toggle('available',updates.length>0);
     const activeName=byId(job?.current)?.name;
-    $('report').textContent=job ? (job.op==='check'?'Checking':'Downloading')+'  ·  '+(activeName||'Preparing')+'  ·  '+(job.count-job.pending.size)+' of '+job.count+(job.op!=='check'?'  ·  '+job.percent+'%':'') :
-      summary || (updates.length ? updates.length===1?'1 update available':updates.length+' updates available' : 'Choose an app to install, update or open.');
+    const waiting=eligible('waiting').length;
+    const headline=waiting?'Waiting for open apps to close.':summary;
+    $('report').textContent=job ? (job.checking?'Checking':'Downloading')+'  ·  '+(activeName||'Preparing')+'  ·  '+(job.count-job.pending.size)+' of '+job.count+(!job.checking?'  ·  '+job.percent+'%':'') :
+      headline || (updates.length ? updates.length===1?'1 update available':updates.length+' updates available' : 'Choose an app to install, update or open.');
     for(const [id,b] of packageButtons){
       const p=packages.get(id);
       const detail=p?.error || (p?.action==='unknown'?'Unrecognized file. Move it out of the Apps folder to reinstall.':
@@ -168,7 +175,7 @@ function start({ apps, installed, prefs, version }) {
   function run(op,ids) {
     if(job||!ids.length)return;
     if(manager.querySelector('.bar').contains(document.activeElement))packageButtons.get(ids[0]).focus();
-    job={op,count:ids.length,pending:new Set(ids),percent:0,failed:0,saved:0};
+    job={op,checking:op==='check'||op==='auto',count:ids.length,pending:new Set(ids),percent:0,failed:0,saved:0};
     summary='';
     refreshPanel();
     send('manage:'+op+':'+ids.join(','));
@@ -186,8 +193,12 @@ function start({ apps, installed, prefs, version }) {
     modal(verb+' '+label+target+'?',detail,[[verb,()=>run(op,ids)],['Cancel']]);
   }
   function selectPackage(id) {
+    if(job?.op==='auto' && installed.includes(id)){
+      manager.close();send('launch:'+id);return;
+    }
     if(job)return;
     const p=packages.get(id);
+    if(p?.action==='waiting')return;
     if(!p||p.action==='retry'){promptId=id;return run('check',[id])}
     if(p.action==='current'||p.action==='unknown'){
       manager.close();send('launch:'+id);return;
@@ -211,6 +222,7 @@ function start({ apps, installed, prefs, version }) {
     const b=packageButtons.get(id||active);
     b.focus();
     b.scrollIntoView({block:'nearest'});
+    if(job?.op==='auto')promptId=id;
     if(!job) {
       const missing=(id?[id]:ids).filter(key=>!packages.has(key)||packages.get(key)?.action==='retry');
       if(id) {
@@ -243,6 +255,7 @@ function start({ apps, installed, prefs, version }) {
   function receivePackage(e){
     if(!job)return;
     if(e.checking||e.progress){
+      job.checking=!!e.checking;
       job.current=e.checking||e.progress;
       job.percent=e.percent||0;
     }
@@ -253,13 +266,20 @@ function start({ apps, installed, prefs, version }) {
       job.current=null;
       if(p.error)job.failed++;
       if(e.saved)job.saved++;
-      hero(active);
+      if(manager.open)hero(active);
     }
     if(e.done) {
-      summary=e.error||(job.op==='check'?'':job.saved+' of '+job.count+' completed.')+
+      const auto=job.op==='auto';
+      const success=auto ? (job.saved?job.saved+(job.saved===1?' app updated.':' apps updated.'):'') :
+        (job.op==='check'?'':job.saved+' of '+job.count+' completed.');
+      summary=e.error||success+
         (job.failed?' '+job.failed+' failed. Select Retry to check again.':'');
-      if(!manager.open)notice(summary||'Check complete');
+      if(!manager.open&&!auto)notice(summary||'Check complete');
       job=null;
+      if(auto && manager.open) {
+        const unchecked=(promptId?[promptId]:ids).filter(id=>!packages.has(id));
+        if(unchecked.length)return run('check',unchecked);
+      }
       if(promptId){
         const id=promptId;
         promptId=null;
@@ -268,7 +288,7 @@ function start({ apps, installed, prefs, version }) {
       }
       if(!sheet.open&&manager.open&&!manager.contains(document.activeElement))packageButtons.get(active).focus();
     }
-    refreshPanel();
+    if(manager.open||e.done)refreshPanel();
   }
   function openApp(){
     if(job?.op==='update'&&job.pending.has(active))return notice('Update in progress. Please wait.');
@@ -282,11 +302,21 @@ function start({ apps, installed, prefs, version }) {
       [state.fullscreen?'Switch to windowed mode':'Enter fullscreen',()=>send('fullscreen')],
       [state.adaptive?'Use a fixed background':'Match background to each app',()=>{state.adaptive=!state.adaptive;save();hero(active)}],
       ['Manage apps',scan],
+      ...(autoCheck?[[state.autoUpdates?'Turn off app updates at launch':'Turn on app updates at launch',()=>{
+        state.autoUpdates=!state.autoUpdates;
+        save();
+        notice(state.autoUpdates?'Apps will update at next launch.':'Automatic app updates off for future launches.');
+      }]]:[]),
       ['Clear recent apps',()=>{state.recent=[];save();render()}],
       ['Exit Hub',()=>send('close')],['Back']
     ]);
   }
   window.receive=event=>{
+    if(event.deferred){
+      packages.set(event.deferred.id,event.deferred);
+      summary=event.deferred.error||'';
+      refreshPanel();
+    }
     if(event.package||event.progress||event.checking||event.done)receivePackage(event);
     if(event.error&&!event.done)return notice(event.error);
     if('fullscreen' in event){state.fullscreen=event.fullscreen;save()}
@@ -394,6 +424,7 @@ function start({ apps, installed, prefs, version }) {
   const clock=()=>$('clock').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   clock();setInterval(clock,15000);
   hints(false);render();poll();
+  run('auto',startupApps(ids,installed,autoCheck,state));
 }
 if(typeof document!=='undefined')start(config);
-else module.exports={neighbors,sanitize};
+else module.exports={neighbors,sanitize,startupApps};
